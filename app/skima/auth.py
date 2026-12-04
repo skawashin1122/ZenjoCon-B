@@ -4,6 +4,7 @@
 ログイン情報は署名付きのクッキー（セッション）に入れるので、利用者が書き換えることはできない。
 本番運用では LINE ログインなどに置き換える。
 """
+import os
 import secrets
 from dataclasses import dataclass
 from urllib.parse import quote
@@ -18,8 +19,21 @@ from .models import Producer, Student
 
 ROLES = ("producer", "student", "teacher")
 
-# ログイン状態と「LINEのリンク用の通行証」に署名する秘密の文字列（空なら起動のたびに作る）
-SECRET = get_settings().secret_key or secrets.token_urlsafe(32)
+
+def _get_secret() -> str:
+    """SECRET_KEY must be explicitly configured for security."""
+    secret = os.getenv("SECRET_KEY")
+    if not secret:
+        raise ValueError(
+            "SECRET_KEY must be explicitly configured in .env file or via environment variable for secure operation. "
+            "Using secrets.token_urlsafe(32) causes session replay attacks as keys rotate between requests."
+        )
+    return secret
+
+
+# ログイン状態と「LINEのリンク用の通行証」に署名する秘密の文字列
+# ALERT FIX: Enforce explicit SECRET_KEY configuration instead of random fallback
+SECRET = _get_secret()
 
 # ---------- LINE のリンク用の通行証 ----------
 # LINE のリンクは LINE の中のブラウザで開くため、ふだんのブラウザのログイン状態が使えない。
